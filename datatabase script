@@ -1,0 +1,96 @@
+CREATE DATABASE librarymanagement;
+USE librarymanagement;
+
+CREATE TABLE Books (
+    book_id INT PRIMARY KEY AUTO_INCREMENT,
+    title VARCHAR(255) NOT NULL,
+    author VARCHAR(255) NOT NULL,
+    genre VARCHAR(100),
+    publisher VARCHAR(255),
+    isbn VARCHAR(20) UNIQUE,
+    publish_date DATE,
+    total_copies INT NOT NULL DEFAULT 1,
+    available_copies INT NOT NULL DEFAULT 1
+);
+
+CREATE TABLE Borrowers (
+    borrower_id VARCHAR(50) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    contact_number VARCHAR(20) NOT NULL,
+    role ENUM('student', 'teacher') NOT NULL,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE Users (
+    user_id INT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    contact_number VARCHAR(20) NOT NULL,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE Borrowing (
+    borrow_id INT PRIMARY KEY AUTO_INCREMENT,
+    book_id INT NOT NULL,
+    borrower_id VARCHAR(50) NOT NULL,
+    borrow_date DATE NOT NULL,
+    due_date DATE NOT NULL,
+    return_date DATE NULL,
+    status ENUM('borrowed', 'returned', 'overdue') DEFAULT 'borrowed',
+    
+    CONSTRAINT fk_borrowed_book
+        FOREIGN KEY (book_id) REFERENCES Books(book_id)
+        ON DELETE RESTRICT,
+    
+    CONSTRAINT fk_borrower
+        FOREIGN KEY (borrower_id) REFERENCES Borrowers(borrower_id)
+        ON DELETE RESTRICT
+);
+
+CREATE TABLE PasswordReset (
+    reset_id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    token VARCHAR(255) NOT NULL,
+    expiry_date TIMESTAMP NOT NULL,
+    used BOOLEAN DEFAULT FALSE,
+    
+    CONSTRAINT fk_reset_user
+        FOREIGN KEY (user_id) REFERENCES Users(user_id)
+        ON DELETE CASCADE
+);
+
+INSERT INTO Users (username, password, full_name, email, contact_number) 
+VALUES ('ADMIN', '123456789', 'System Administrator', 'admin@library.com', '1234567890');
+
+CREATE VIEW ActiveBorrowings AS
+SELECT 
+    b.title,
+    br.name AS borrower_name,
+    br.borrower_id,
+    br.role,
+    br.email AS borrower_email,
+    br.contact_number,
+    bor.borrow_date,
+    bor.due_date,
+    DATEDIFF(CURDATE(), bor.due_date) AS days_overdue
+FROM Borrowing bor
+JOIN Books b ON bor.book_id = b.book_id
+JOIN Borrowers br ON bor.borrower_id = br.borrower_id
+WHERE bor.return_date IS NULL;
+
+CREATE VIEW BookAvailability AS
+SELECT 
+    book_id,
+    title,
+    author,
+    genre,
+    total_copies,
+    available_copies,
+    CASE 
+        WHEN available_copies > 0 THEN 'Available'
+        ELSE 'Borrowed'
+    END AS status
+FROM Books;
